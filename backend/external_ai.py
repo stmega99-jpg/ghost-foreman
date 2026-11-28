@@ -2,7 +2,7 @@
 
 Why this exists: Kiro Crew 0.12.2 gives an app no way to start a run on a chosen harness (the spawn API refuses app
 tokens; the app spawn SDK has no harness argument). Brainstorming across different AIs is a core feature, so - by the
-owner's decision recorded in the plan (企画書 2章 / 3章D) - meetings, and ONLY meetings, may start the two CLIs directly.
+owner's decision recorded in the plan (Plan, Chapter 2 / Chapter 3D) - meetings, and ONLY meetings, may start the two CLIs directly.
 Development work and progress management keep using Kiro Crew's own features.
 
 What this module guarantees, because Kiro Crew's own guards do not apply out here:

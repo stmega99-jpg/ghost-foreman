@@ -1,6 +1,6 @@
 # Ghost Foreman — Requirements
 
-> **How to read this file (honest note).** These requirements were written down on **2026-11-19**, after PRs #1–#14 were merged, from the full plan (`Ghost_Foreman_企画書_v2.md`), the pull-request history and the tests. The project did **not** start from this file: it started from the plan and a 20-line spec (kept as `../ghost-foreman.md`). Each requirement carries the status it has today (**Live**, **Partial**, **Simulated**, **Not implemented**), taken from the plan's "implementation status" table and from the tests. Nothing here claims more than that.
+> **How to read this file (honest note).** These requirements were written down on **2026-11-19**, after PRs #1–#14 were merged, from the full plan (`Ghost_Foreman_Plan_v2.md`), the pull-request history and the tests. The project did **not** start from this file: it started from the plan and a 20-line spec (kept as `../ghost-foreman.md`). Each requirement carries the status it has today (**Live**, **Partial**, **Simulated**, **Not implemented**), taken from the plan's "implementation status" table and from the tests. Nothing here claims more than that.
 
 ## Glossary
 

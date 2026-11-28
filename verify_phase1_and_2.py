@@ -1,4 +1,4 @@
-"""Automated verification suite for Ghost Foreman Phase 1–3 acceptance criteria (Section 7 of Ghost_Foreman_企画書_v2.md)."""
+"""Automated verification suite for Ghost Foreman Phase 1–3 acceptance criteria (Section 7 of Ghost_Foreman_Plan_v2.md)."""
 
 from __future__ import annotations
 
