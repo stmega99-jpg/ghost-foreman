@@ -1,10 +1,10 @@
-> **Original spec (2026-11-18), kept as it was written.** It was the only spec file when the project started; it is short because most detail lived in the plan (`Ghost_Foreman_企画書_v2.md`). The `requirements.md`, `design.md` and `tasks.md` next to it were reconstructed on 2026-11-19 from the real pull-request history.
+> **Original spec (2026-11-18), kept as it was written.** It was the only spec file when the project started; it is short because most detail lived in the plan (`Ghost_Foreman_Plan_v2.md`). The `requirements.md`, `design.md` and `tasks.md` next to it were reconstructed on 2026-11-19 from the real pull-request history.
 
 # Ghost Foreman — Kiro Spec (`.kiro/specs/ghost-foreman.md`)
 
 ## 1. Overview
 Ghost Foreman is an installable Kiro Crew App (`app.json`) built for **Kiroween 2026 (Frankenstein Category & Best Kiro Crew App Bonus Prize)**.
-Full specification: see `Ghost_Foreman_企画書_v2.md`.
+Full specification: see `Ghost_Foreman_Plan_v2.md`.
 
 ## 2. Implementation & Real-Device Verification Order (No Mock-Only Completion!)
 Do NOT treat mock or dummy data tests as implementation completion. Proceed in this exact order:

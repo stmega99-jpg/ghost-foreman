@@ -5,7 +5,7 @@ Participants and where they run:
 * Kiro      -> a Ghost Foreman-owned Kiro Crew slot (runtime ``kiro_crew``), on the app's tool-less agent
                ``ghost-foreman--meeting-participant``.
 * Claude Code / Codex -> started directly by Ghost Foreman (runtime ``external_cli``, shown as "Kiro Crew 外で実行"),
-               see external_ai.py. This exception applies to meetings only (企画書 2章 / 3章D).
+               see external_ai.py. This exception applies to meetings only (Plan, Chapter 2 / Chapter 3D).
 * Gemini    -> the official Gemini API free tier, called by Ghost Foreman (runtime ``gemini_api``, "Kiro Crew 外で実行
                （Gemini API 無料枠）"). The API is text in, text out. A meeting's content is unpublished project text, so
                Gemini takes part only when the human allowed it FOR THAT MEETING when starting it; the global

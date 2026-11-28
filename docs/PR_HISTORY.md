@@ -2,566 +2,566 @@
 
 This repository was re-created on 2026-11-20. The pull-request pages of the earlier repository do not exist here. The history keeps their merge commits ("Merge pull request #N ..."), and the titles and descriptions below were saved from those pull requests, so the order and the reasons of the work stay readable.
 
+The titles and descriptions were originally written in Japanese. They are translated into English here. Commit messages and branch names in the git history are unchanged.
+
 The history was cleaned when the repository was re-created: private information (personal details and the names of unrelated projects) was removed or replaced with made-up samples, every author name is "SW", and every e-mail address is a GitHub no-reply address. The code is otherwise unchanged. Where a pull-request description below mentioned removed information, that part was replaced in the same way.
 
 | # | Merged (UTC) | Branch | Changed files | + / - | Title |
 |---|---|---|---|---|---|
-| 1 | 2026-11-18 13:50 | `fix/relative-imports-for-gateway-loader` | 5 | +8 / -8 | fix: 相対importに変更(Kiro Crewローダー対応) |
-| 2 | 2026-11-18 13:50 | `feat/live-gateway-slots` | 10 | +1102 / -196 | feat: 実Gateway上の実スロット連携・実逆質問・foreman_ask (MCP) |
-| 3 | 2026-11-18 14:44 | `feat/gemini-routing` | 9 | +1010 / -13 | feat: Gemini無料枠の実接続・切替ガード・LLM判定・ニュース整理 |
-| 4 | 2026-11-18 15:15 | `feat/notifications-mobile-ui` | 24 | +3222 / -111 | feat: 通知・緊急停止後は人間が許可するまで再開しない・実スロット停止・React画面 |
-| 5 | 2026-11-19 06:30 | `docs/tailnet-setup` | 4 | +83 / -7 | docs: Tailscale Serve の手順に dashboard.tailscale.enabled を追加 |
-| 6 | 2026-11-19 06:30 | `feat/standalone-phone-app` | 17 | +645 / -8 | feat: iPhoneのホーム画面から Ghost Foreman を直接開く |
-| 7 | 2026-11-19 11:06 | `feat/meeting-participants` | 17 | +1985 / -146 | AI会議: Claude Code・Codex・Kiro の3者会議（Claude/Codex は Kiro Crew 外で実行） |
-| 8 | 2026-11-19 11:45 | `feat/meeting-gemini` | 11 | +534 / -51 | AI会議: Gemini を参加者に追加（未公開情報の送信は会議ごとに許可） |
-| 9 | 2026-11-19 12:24 | `feat/gemini-self-report` | 4 | +109 / -4 | AI会議: Gemini に名前を伝え、自己紹介の食い違いを議事録に表示 |
-| 10 | 2026-11-19 12:25 | `feat/simple-ui` | 3 | +560 / -300 | UI: やりたいことから始める画面に刷新（技術設定は詳細・設定へ） |
-| 11 | 2026-11-19 12:39 | `fix/dashboard-own-api` | 2 | +68 / -0 | fix: PCのダッシュボード画面が接続エラーになる（アプリ自身のAPIの権限を宣言） |
-| 12 | 2026-11-19 13:12 | `docs/honest-status` | 2 | +147 / -111 | docs: READMEと企画書を実際の状態に合わせて訂正（未実装を明記、動画は3分未満） |
-| 13 | 2026-11-19 13:43 | `feat/i18n` | 10 | +792 / -217 | feat: 日本語/English 切り替え |
-| 14 | 2026-11-19 14:17 | `fix/en-minutes` | 6 | +15 / -4 | fix: 英語の議事録の取りこぼし修正 |
-| 15 | 2026-11-19 15:30 | `feat/demo` | 10 | +823 / -26 | feat: 審査用デモを新画面にそろえる（日英・外部接続なし） |
-| 16 | 2026-11-19 15:30 | `docs/kiro-specs` | 7 | +404 / -0 | docs: .kiro仕様書の再構成・Kiro利用説明・動画台本・ブログ下書き |
-| 17 | 2026-11-19 15:36 | `feat/pages` | 4 | +163 / -0 | ci: デモをGitHub Pagesで公開（必要な静的ファイルだけ） |
-| 18 | 2026-11-19 15:47 | `docs/pages-url` | 5 | +14 / -10 | docs: 公開デモのURLをREADMEなどに追加 |
-
-## #1 fix: 相対importに変更(Kiro Crewローダー対応)
-
-Kiro Crew は backend.hooks を spec_from_file_location で合成パッケージとして読み込むため、`from backend.xxx import` は Gateway 内で解決できない可能性が高い。公式 manifest-reference の指示どおり相対 import に変更。verify_phase1_and_2.py 全8項目は引き続き通過(ただしシミュレーター上の結果で、実 Gateway 検証は未実施)。
-
-## #2 feat: 実Gateway上の実スロット連携・実逆質問・foreman_ask (MCP)
-
-## 概要
-シミュレーターだったスロット連携・逆質問・ブレストを、実 Kiro Crew 0.12.2 Gateway 上の実セッションに置き換えます。
-(PR #1 の相対import修正を含みます。)
-
-## 実機で確認した内容 (Gateway 0.12.2 / Kiro 実エージェント)
-**ステップ1〜3**
-- アプリ有効化後、`/api/apps/ghost-foreman/dashboard` が実 Gateway で 200 を返す
-- アプリが `acquire_worker_slot` で実スロットを作成し、`session_deliver.deliver` でメッセージを送り、実エージェントの返答を読める
-- 実エージェントが MCP の `foreman_ask` を呼ぶ → 承認を自動処理 (foreman_* の3ツールのみ) → 幽霊が実エージェントへ逆質問 → 実際の JSON 返答から選択肢・推奨案を作成 → 人間待ち
-- 人間が「恒久ルール」で回答 → 同種の質問が根拠ルール付きで `auto_resolved` になり、回答が実セッションへ届いて作業が再開
-
-**ステップ6 (AI会議室)**
-- 参加者3名 + 整理役1名を実スロットとして起動し、独立案出し → 相互批評・改善 → 幽霊の論点整理 を実エージェントの返答だけで実行 (約45秒)
-- ラウンドごとに DB へ保存し、画面は進行中の状態を表示。会議用スロットは終了後に Gateway と DB から削除
-- 人間が採用した案だけが実スロットへ発注される (相談段階では何も実装しない)。「保存のみ」の採用はアイデア帳へ。二重採用は 400 で拒否
-
-## 変更点
-- `backend/live_gateway.py` (新規): Gateway 内ブリッジ。偽の返答は生成しない
-- `backend/meeting.py` (新規): 実エージェントによる会議エンジン
-- `backend/mcp_server.py`: 正規の stdio MCP。アプリ秘密鍵→トークン交換で Gateway のアプリAPIへ転送
-- `app.json`: MCP を `backend/mcp_server.py` で起動 (`-m backend...` は cwd 不一致で起動失敗し隔離されていた)
-- `backend/crew_adapter.py`: `gateway_mode` は実接続時のみ `live_gateway`。サンプルのスロットは `simulated`
-- `backend/supervisor.py`: 実スロット向けの逆質問、キーワード自動抽出 (固定のデモ語を廃止)、採用のガード
-- `ui/index.html`: **実AIの出力をエスケープ** (XSS 対策)。実接続/模擬の表示、会議の進行表示、発注先を実スロットから選択
-- ルート追加: `GET /policies`, `POST /slots/send`, `GET /slots/history`, `POST /slots/report`。不正入力は 400
-
-## 未対応・既知の制約 (誠実な区分)
-- 実装済み(実機確認): 代理判断・逆質問・選択的記憶・AI会議室
-- 模擬のまま: Gemini ルーティング、ニュース、Desktop Lease、サンプル案件・サンプルスロット
-- 未実装: iPhone 通知の連携、Gemini 実接続、`foreman_ask` の重複質問の統合
-- 代理判断の照合はキーワード方式のため、無関係な質問に自動回答する誤判定が起こりうる (実機で1件観測)。LLM による一次分類 (Gemini) で置き換える予定
-- 会議の参加者は全員 Kiro バックエンド (同一サービスの複数スロット)。Claude/Codex 参加は未対応
-- 停止操作 (`/stop`) は DB 上の状態のみで、実スロットの中断は未接続
-- Gateway 再起動で実スロットの会話履歴は消える (スロット自体は再接続される)
-
-## #3 feat: Gemini無料枠の実接続・切替ガード・LLM判定・ニュース整理
-
-## 概要
-ステップ5: Gemini 無料API枠の実接続、無料枠上限時の切替、有料APIの無断利用ブロック、実セッションの質問判定の LLM 化、ニュース整理。
-
-## 実機で確認した内容 (Kiro Crew 0.12.2 / 実キー)
-- vault 登録済みの `GEMINI_API_KEY` で実 API を呼び出し成功 (`gemini-3.1-flash-lite` など。モデルは一覧から動的選択)
-- `POST /news/summarize`: 公開ページを取得 → Gemini が「事実」と「推定」を分けて要約 → `news_items` に保存。使用量はトークン実測 (例: 入力1,296 / 出力330、費用 $0)
-- 内部URL (`127.0.0.1`, `169.254.169.254`, `file://`) は 422 で拒否 (SSRF 対策)
-- 質問の判定: 単語が共通でも答えが決まっていない質問は自動回答せず人間待ち。ルールで直接決まる質問は根拠付きで自動回答 (確信度0.97)
-- 制作内容を含む判定では、許可がない限り Gemini に送らず Kiro の判定係スロット(案件ごとに分離)を使用。Gemini 呼び出しはニュース整理の1回のみで、使用量画面にも反映
-
-## 実機では再現できていないこと
-- **無料枠の実際の枯渇 (HTTP 429)** は安全に起こせないため、注入したレスポンスのユニットテストで確認 (切替・待機・再試行しない・有料APIへ行かない)。実際の枯渇時の動作は未検証
-- 新しい flash 系モデルは 503 (高負荷) を返すことがあり、実機でも発生。軽量版へのフォールバックは実装・ユニットテスト済み
-
-## 変更点
-- `backend/gemini.py`: Gemini クライアント (キーは vault からヘッダのみ。ログ・URLに出さない)
-- `backend/llm_router.py`: Gemini無料枠 → Kiro実セッション → 保留。有料APIへの経路は存在しない。`llm_usage` に実測を記録
-- `backend/news.py`: ニュース収集 (SSRF対策・サイズ制限・未信頼データとして処理)
-- `backend/supervisor.py`: 実スロットの質問判定を LLM 化 (模擬モードはキーワード方式のまま)
-- `backend/routes.py`: `GET /usage`, `POST /news/summarize`, `/mode` に `allow_unpublished_to_free_tier`。ハンドラが状態コードを常に 200 にしていた問題を修正
-- `tests/test_llm_router.py`: 8件
-- README: Gemini と費用安全の説明
-
-## 判断をお願いしたい点
-- `allow_unpublished_to_free_tier` は既定オフのまま。オンにすると質問や確定ルールの本文が Gemini 無料枠へ送られます (無料枠の入力はプロバイダに利用される可能性)。変更は人間の判断としています
-- Gemini キーは課金の付いていない AI Studio 無料枠のものを使ってください (課金が有効なプロジェクトのキーは、アプリ側では検出できず課金されます)
-
-## #4 feat: 通知・緊急停止後は人間が許可するまで再開しない・実スロット停止・React画面
-
-## 概要
-ステップ4: 通知と遠隔回答、**緊急停止後は人間が許可するまで何も再開しない**仕組み、遠隔接続(Tailscale Serve)の手順。#3 はマージ済みで、このPRは main 向けです。
-
-## 緊急停止(今回のレビュー対応)
-停止すると永続的な「停止状態」(全体 / 案件 / スロット)が入り、**人間が明示的に解除するまで続く**。Gateway を再起動しても解除されない。
-
-停止中に止まるもの(いずれも `backend/halt.py` の確認を通る):
-- 実セッションへのメッセージ送信すべて: 自動回答、逆質問、会議の発注、判定係の呼び出し、人間の直接送信 (409)
-- 新しい実スロット・AI会議の作成 (409)
-- `foreman_*` ツールの自動承認
-- 停止中に届いた確認は `held_emergency_stop` として記録するだけ。判定・回答・逆質問・通知はしない。AIには「再開しないで」と返す
-- 人間の回答・会議の採用は、状態を変える**前に** 409 で拒否(中途半端に変わらない)
-
-解除したとき:
-- 停止中に届いた確認は `needs_human` になる。**自動では回答しない**。止まっていたスロットは `idle` で、自分では動き出さない
-- 解除は確認ダイアログつき。全体・案件・スロット単位で解除できる。停止と解除は監査ログに記録
-
-### 実機で見つけて直した穴
-停止の直前に Gateway のキューに積んであったメッセージが、**停止後に走り出して作業が再開した**(実セッションで観測: `turn` が 1→2)。Gateway は止まったターンが終わるとキューの次を自動で始めるため。停止時に「キューを取り消す → 停止 → もう一度取り消す」へ変更し、同じ手順で再現しないことを確認 (取り消し1件、停止後 `turn=1` のまま、2通目は会話にも入らない)。
-
-### 確認したこと
-- ユニットテスト10件(`tests/test_halt.py`)。停止の確認を無効にすると 6 件が失敗することも確認
-- 実機: 停止 → 再起動 → 停止が維持 → 解除 → 会話の行数が増えない・質問は未回答のまま `needs_human`・スロットは `idle`
-- 実機: 停止中の直接送信 / 会議 / 回答は 409、AIの質問は `held_emergency_stop`、通知は0件
-- 画面テスト21項目(赤いバナー、解除の確認ダイアログ、スロット単位の解除)
-
-## 偽の「検証結果」を廃止 (別件で見つけたもの)
-人間が「質問で返す」を押すと、担当AIの再確認として固定の作り話(「約2,000件」「約8倍速く」)が表示されていた。実接続のスロットでは、解説を LLM で生成し、再確認は実エージェントに送って実際の返答を表示するよう変更。模擬スロットだけ固定文を残し「【模擬】」と明示。
-
-## これまでの内容(このPRの他の変更)
-通知(離席/常駐/おやすみ)、実スロットの停止、React 画面(Gateway が配信するのは `index.mjs` のみ)、アプリトークンの期限切れ修正。詳細は #4 の最初の説明を参照。
-
-## まだできていないこと
-- **iPhone への実際の通知配信は未確認**。Tailscale のインストールとログインは完了。tailnet 側の Serve の有効化(ブラウザでの承認)と、iPhone での通知許可が必要
-- 画面の実機ブラウザ表示は未確認(実データでの描画テストのみ)
-- 停止はこのアプリが作った実スロットが対象。ユーザーが Kiro Crew で直接作ったセッションは止めない
-
-## #5 docs: Tailscale Serve の手順に dashboard.tailscale.enabled を追加
-
-実機で確認: Serve を公開しただけでは Gateway が 403 Host header not allowed を返す。dashboard.tailscale.enabled を有効にして再起動すると、tailnet 名のみ許可され、トークンなしは 403、ありは 200 になる。Funnel は使っていない (tailscale serve status: tailnet only)。
-
-## #6 feat: iPhoneのホーム画面から Ghost Foreman を直接開く
-
-## 概要
-iPhone で Kiro Crew の管理画面ではなく、Ghost Foreman の画面を直接開き、ホーム画面のアイコンから起動できるようにします。**#5 の上に積んでいます**(#5 をマージしたら main へ向け直してください)。
-
-## 仕組み
-- 専用ページ `/api/apps/ghost-foreman/m/`。独自のマニフェスト・アイコン(幽霊)・名前「Ghost Foreman」を持つ
-- **iOS はホーム画面アプリの保存領域(Cookie・Service Worker)を Safari と分ける**。そのため、ホーム画面アプリは追加元の URL(ログインリンク)で1回サインインし、以後は Gateway の **30日の更新用 Cookie** で自動延長する(マニフェストに `start_url` を書かないのはこのため)
-- 20時間のアクセス用 Cookie が切れるとページ自体が 403 になるため、専用の Service Worker(範囲は `/api/apps/ghost-foreman/m/` のみ)がページと2つのモジュールだけを保存。API のデータは保存しない
-- すべて切れたときは「サインインしてください」画面。貼り付けたリンクからはトークンの値だけを使い、貼り付けた URL へは移動しない
-- React は同梱 (`ui/m/vendor/react.mjs`、19.3.1)。Gateway の `/vendor/` はダッシュボードの中でしか動かない部品だった。CDN は使わない
-- 設定タブ: この iPhone の通知をオンにする / テスト通知を送る。通知のリンクも専用ページを開く
-
-## 確認したこと
-- **実 Gateway + 本物の Chrome(iPhone 表示)で16項目すべて合格** (`tests/ui/phone_e2e.mjs`): 直接表示、Safari での追加案内、アクセス用+更新用 Cookie、マニフェストとアイコン、Service Worker の範囲と保存内容、**アクセス用 Cookie 切れでも起動して自動延長**、全期限切れでサインイン画面(データは表示しない)、リンク貼り付けで再サインイン、トークンなしの URL は拒否、JS エラーなし
-- ログインリンクは有効期限内なら複数回使える(実機で確認)。これがホーム画面アプリの初回サインインの前提
-- ユニットテスト、画面テストともに合格
-
-## 実機の iPhone でしか確認できないこと(未確認)
-- ホーム画面への追加時に iOS がリンク(クエリ付き URL)をそのまま保存するか
-- 通知の許可と実配信
-- うまくいかない場合でも、サインイン画面からリンクを貼り付ければ使える
+| 1 | 2026-11-18 13:50 | `fix/relative-imports-for-gateway-loader` | 5 | +8 / -8 | fix: switch to relative imports (for the Kiro Crew loader) |
+| 2 | 2026-11-18 13:50 | `feat/live-gateway-slots` | 10 | +1102 / -196 | feat: real slot integration on the real Gateway, real reverse questions, foreman_ask (MCP) |
+| 3 | 2026-11-18 14:44 | `feat/gemini-routing` | 9 | +1010 / -13 | feat: real Gemini free-tier connection, switching guard, LLM judging, news summaries |
+| 4 | 2026-11-18 15:15 | `feat/notifications-mobile-ui` | 24 | +3222 / -111 | feat: notifications, no resuming after an emergency stop until a human allows it, stopping real slots, React screen |
+| 5 | 2026-11-19 06:30 | `docs/tailnet-setup` | 4 | +83 / -7 | docs: add dashboard.tailscale.enabled to the Tailscale Serve steps |
+| 6 | 2026-11-19 06:30 | `feat/standalone-phone-app` | 17 | +645 / -8 | feat: open Ghost Foreman directly from the iPhone Home Screen |
+| 7 | 2026-11-19 11:06 | `feat/meeting-participants` | 17 | +1985 / -146 | AI meeting: three-party meeting of Claude Code, Codex, and Kiro (Claude/Codex run outside Kiro Crew) |
+| 8 | 2026-11-19 11:45 | `feat/meeting-gemini` | 11 | +534 / -51 | AI meeting: add Gemini as a participant (sending unpublished information is allowed per meeting) |
+| 9 | 2026-11-19 12:24 | `feat/gemini-self-report` | 4 | +109 / -4 | AI meeting: tell Gemini its name, and show self-introduction mismatches in the minutes |
+| 10 | 2026-11-19 12:25 | `feat/simple-ui` | 3 | +560 / -300 | UI: new screen that starts from what you want to do (technical settings moved to Details & settings) |
+| 11 | 2026-11-19 12:39 | `fix/dashboard-own-api` | 2 | +68 / -0 | fix: the PC dashboard screen shows a connection error (declare permission for the app's own API) |
+| 12 | 2026-11-19 13:12 | `docs/honest-status` | 2 | +147 / -111 | docs: correct the README and plan to the actual state (state what is not implemented, video under 3 minutes) |
+| 13 | 2026-11-19 13:43 | `feat/i18n` | 10 | +792 / -217 | feat: Japanese/English switch |
+| 14 | 2026-11-19 14:17 | `fix/en-minutes` | 6 | +15 / -4 | fix: missed items in the English minutes |
+| 15 | 2026-11-19 15:30 | `feat/demo` | 10 | +823 / -26 | feat: align the judging demo with the new screen (Japanese/English, no external connection) |
+| 16 | 2026-11-19 15:30 | `docs/kiro-specs` | 7 | +404 / -0 | docs: restructure the .kiro specs, Kiro usage description, video script, blog draft |
+| 17 | 2026-11-19 15:36 | `feat/pages` | 4 | +163 / -0 | ci: publish the demo on GitHub Pages (only the needed static files) |
+| 18 | 2026-11-19 15:47 | `docs/pages-url` | 5 | +14 / -10 | docs: add the public demo URL to the README and others |
+
+## #1 fix: switch to relative imports (for the Kiro Crew loader)
+
+Kiro Crew loads backend.hooks as a synthesized package with spec_from_file_location, so `from backend.xxx import` is likely not to resolve inside the Gateway. Changed to relative imports, as the official manifest-reference instructs. All 8 items of verify_phase1_and_2.py still pass (but this is a result on the simulator, and verification on a real Gateway has not been done).
+
+## #2 feat: real slot integration on the real Gateway, real reverse questions, foreman_ask (MCP)
+
+## Overview
+Replaces the slot integration, reverse questions, and brainstorming that ran on a simulator with real sessions on a real Kiro Crew 0.12.2 Gateway.
+(Includes the relative-import fix of PR #1.)
+
+## What was confirmed on a real machine (Gateway 0.12.2 / real Kiro agent)
+**Steps 1-3**
+- After the app is enabled, `/api/apps/ghost-foreman/dashboard` returns 200 on the real Gateway
+- The app creates a real slot with `acquire_worker_slot`, sends a message with `session_deliver.deliver`, and can read the real agent's reply
+- A real agent calls the MCP `foreman_ask` → approval is handled automatically (only the 3 foreman_* tools) → the ghost asks the real agent a reverse question → options and a recommendation are built from the actual JSON reply → waiting for the human
+- The human answers with "permanent rule" → a question of the same kind becomes `auto_resolved` with the grounding rule, the answer reaches the real session, and the work resumes
+
+**Step 6 (AI meeting room)**
+- Started 3 participants + 1 organizer as real slots, and ran independent ideas → mutual critique and improvement → the ghost's organization of the points, using only the real agents' replies (about 45 seconds)
+- Saved to the DB after each round, and the screen shows the state in progress. The meeting slots are deleted from the Gateway and the DB after the meeting ends
+- Only the proposal the human adopts is ordered to a real slot (nothing is implemented at the consultation stage). Adopting as "save only" goes to the idea notebook. A second adoption is rejected with 400
+
+## Changes
+- `backend/live_gateway.py` (new): the bridge inside the Gateway. It does not generate fake replies
+- `backend/meeting.py` (new): the meeting engine using real agents
+- `backend/mcp_server.py`: a proper stdio MCP. Forwards to the Gateway's app API by exchanging the app secret key for a token
+- `app.json`: start the MCP with `backend/mcp_server.py` (`-m backend...` failed to start because the cwd did not match, and was quarantined)
+- `backend/crew_adapter.py`: `gateway_mode` is `live_gateway` only on a real connection. Sample slots are `simulated`
+- `backend/supervisor.py`: reverse questions for real slots, automatic keyword extraction (the fixed demo words were removed), and a guard on adoption
+- `ui/index.html`: **escape the real AI's output** (XSS protection). Display of real connection / simulation, display of meeting progress, and choosing the order target from real slots
+- Added routes: `GET /policies`, `POST /slots/send`, `GET /slots/history`, `POST /slots/report`. Invalid input returns 400
+
+## Not yet handled / known limits (an honest classification)
+- Implemented (confirmed on a real machine): proxy decisions, reverse questions, selective memory, AI meeting room
+- Still simulated: Gemini routing, news, Desktop Lease, sample projects and sample slots
+- Not implemented: iPhone notification integration, real Gemini connection, merging duplicate `foreman_ask` questions
+- Matching for proxy decisions is keyword-based, so it can wrongly auto-answer an unrelated question (1 case observed on a real machine). To be replaced by a first classification with an LLM (Gemini)
+- All meeting participants use the Kiro backend (several slots of the same service). Claude/Codex participation is not supported
+- The stop operation (`/stop`) only changes the state in the DB, and interrupting real slots is not connected
+- Restarting the Gateway erases the conversation history of real slots (the slots themselves reconnect)
+
+## #3 feat: real Gemini free-tier connection, switching guard, LLM judging, news summaries
+
+## Overview
+Step 5: real connection to the Gemini free API tier, switching at the free-tier limit, blocking unpermitted use of a paid API, using an LLM to judge questions from real sessions, and news summaries.
+
+## What was confirmed on a real machine (Kiro Crew 0.12.2 / real key)
+- Calling the real API succeeded with the `GEMINI_API_KEY` registered in the vault (`gemini-3.1-flash-lite` and others; the model is chosen dynamically from the list)
+- `POST /news/summarize`: fetch a public page → Gemini summarizes it, separating "fact" from "estimate" → saved in `news_items`. Usage is measured in tokens (for example 1,296 in / 330 out, cost $0)
+- Internal URLs (`127.0.0.1`, `169.254.169.254`, `file://`) are rejected with 422 (SSRF protection)
+- Judging questions: a question whose answer is not decided is not answered automatically even if words are shared, and waits for the human. A question that a rule decides directly is answered automatically with the grounds (confidence 0.97)
+- For judging that involves production content, unless permission is given it is not sent to Gemini, and Kiro's judging-role slot (separated per project) is used. The Gemini call is only the single one for news summaries, and it also appears on the usage screen
+
+## What could not be reproduced on a real machine
+- **Actual exhaustion of the free tier (HTTP 429)** cannot be caused safely, so it was checked with a unit test using an injected response (switching, waiting, no retry, and not going to a paid API). The behavior at an actual exhaustion is unverified
+- Newer flash-series models sometimes return 503 (heavy load), and this also happened on the real machine. The fallback to the lightweight model is implemented and unit-tested
+
+## Changes
+- `backend/gemini.py`: the Gemini client (the key comes from the vault and goes only in headers. It is not put in logs or URLs)
+- `backend/llm_router.py`: Gemini free tier → real Kiro session → hold. There is no path to a paid API. Measured values are recorded in `llm_usage`
+- `backend/news.py`: news gathering (SSRF protection, size limit, processed as untrusted data)
+- `backend/supervisor.py`: LLM-based question judging for real slots (simulated mode stays keyword-based)
+- `backend/routes.py`: `GET /usage`, `POST /news/summarize`, and `allow_unpublished_to_free_tier` on `/mode`. Fixed the problem where handlers always returned status code 200
+- `tests/test_llm_router.py`: 8 tests
+- README: explanation of Gemini and cost safety
+
+## Points that need a decision
+- `allow_unpublished_to_free_tier` stays off by default. If turned on, the body of questions and confirmed rules is sent to the Gemini free tier (input to the free tier may be used by the provider). Changing it is treated as the human's decision
+- Use a Gemini key from the AI Studio free tier with no billing attached (a key from a project with billing enabled cannot be detected by the app, and will be billed)
+
+## #4 feat: notifications, no resuming after an emergency stop until a human allows it, stopping real slots, React screen
+
+## Overview
+Step 4: notifications and remote answers, a mechanism where **nothing resumes after an emergency stop until a human allows it**, and the steps for remote connection (Tailscale Serve). #3 is already merged, and this PR targets main.
+
+## Emergency stop (addressing this review)
+Stopping puts in a persistent "stopped state" (all / project / slot) that **lasts until a human releases it explicitly**. Restarting the Gateway does not release it.
+
+What stops while stopped (all go through the check in `backend/halt.py`):
+- Every message sent to a real session: automatic answers, reverse questions, meeting orders, calls to the judging role, and the human's direct sends (409)
+- Creating new real slots and AI meetings (409)
+- Auto-approval of `foreman_*` tools
+- A confirmation that arrives while stopped is only recorded as `held_emergency_stop`. No judging, answering, reverse question, or notification is done. The AI is told "do not resume"
+- The human's answers and meeting adoptions are rejected with 409 **before** changing any state (nothing is left half-changed)
+
+When released:
+- Confirmations that arrived while stopped become `needs_human`. **They are not answered automatically.** Slots that were stopped are `idle` and do not start moving on their own
+- Releasing has a confirmation dialog. It can be released by all / project / slot. Stopping and releasing are recorded in the audit log
+
+### A hole found and fixed on a real machine
+A message queued in the Gateway just before the stop **started running after the stop, and work resumed** (observed in a real session: `turn` went 1→2). This is because the Gateway automatically starts the next item in the queue when the stopped turn ends. Changed the stop to "cancel the queue → stop → cancel again", and confirmed that the same procedure does not reproduce it (1 cancellation, `turn=1` stays after the stop, and the second message does not even enter the conversation).
+
+### What was confirmed
+- 10 unit tests (`tests/test_halt.py`). Also confirmed that 6 of them fail if the stop check is disabled
+- Real machine: stop → restart → the stop is kept → release → the number of conversation lines does not grow, the question stays unanswered as `needs_human`, and the slot is `idle`
+- Real machine: a direct send / meeting / answer while stopped returns 409, an AI question becomes `held_emergency_stop`, and there are 0 notifications
+- 21 screen test items (red banner, the release confirmation dialog, release per slot)
+
+## Removed the fake "verification result" (found separately)
+When the human pressed "answer with a question", a made-up fixed reply from the responsible AI's recheck ("about 2,000 items", "about 8 times faster") was displayed. For real-connected slots, the explanation is now generated by an LLM, and the recheck is sent to the real agent and its actual reply is displayed. Only simulated slots keep the fixed text, marked clearly with "[Simulated]".
+
+## Other changes in this PR so far
+Notifications (away / at home / do not disturb), stopping real slots, the React screen (the Gateway serves only `index.mjs`), and a fix for app token expiry. See the first description of #4 for details.
+
+## Not done yet
+- **Actual notification delivery to the iPhone is unconfirmed.** Tailscale is installed and logged in. Enabling Serve on the tailnet side (an approval in the browser) and allowing notifications on the iPhone are needed
+- Display of the screen in a real-machine browser is unconfirmed (only a rendering test with real data)
+- The stop applies to real slots that this app created. It does not stop sessions that the user created directly in Kiro Crew
+
+## #5 docs: add dashboard.tailscale.enabled to the Tailscale Serve steps
+
+Confirmed on a real machine: just publishing with Serve makes the Gateway return 403 Host header not allowed. After enabling dashboard.tailscale.enabled and restarting, only the tailnet name is allowed, and a request without a token gets 403 and one with a token gets 200. Funnel is not used (tailscale serve status: tailnet only).
+
+## #6 feat: open Ghost Foreman directly from the iPhone Home Screen
+
+## Overview
+Lets the iPhone open the Ghost Foreman screen directly, not the Kiro Crew admin screen, and launch it from an icon on the Home Screen. **This is stacked on top of #5** (re-target it to main once #5 is merged).
+
+## How it works
+- A dedicated page at `/api/apps/ghost-foreman/m/`. It has its own manifest, an icon (a ghost), and the name "Ghost Foreman"
+- **iOS keeps the storage of a Home Screen app (cookies and Service Worker) separate from Safari.** So the Home Screen app signs in once with the URL it was added from (the login link), and after that extends itself automatically with the Gateway's **30-day refresh cookie** (this is why the manifest has no `start_url`)
+- When the 20-hour access cookie expires the page itself gets 403, so a dedicated Service Worker (scope only `/api/apps/ghost-foreman/m/`) stores only the page and two modules. It does not store API data
+- When everything has expired it shows a "Please sign in" screen. From a pasted link, only the token value is used, and it does not navigate to the pasted URL
+- React is bundled (`ui/m/vendor/react.mjs`, 19.3.1). The Gateway's `/vendor/` was a part that works only inside the dashboard. No CDN is used
+- Settings tab: turn on notifications for this iPhone / send a test notification. The notification link also opens the dedicated page
+
+## What was confirmed
+- **All 16 items passed on a real Gateway + a real Chrome (iPhone view)** (`tests/ui/phone_e2e.mjs`): direct display, the guidance for adding from Safari, the access + refresh cookies, the manifest and icon, the Service Worker scope and what it stores, **launching and extending automatically even when the access cookie has expired**, the sign-in screen when everything has expired (no data shown), signing in again by pasting the link, rejecting a URL without a token, and no JS errors
+- The login link can be used several times within its validity (confirmed on a real machine). This is the premise for the first sign-in of the Home Screen app
+- Unit tests and screen tests both pass
+
+## Things that can be confirmed only on a real iPhone (unconfirmed)
+- Whether iOS saves the link (a URL with a query) as it is when adding to the Home Screen
+- Allowing notifications and actual delivery
+- Even if it does not work, it can be used by pasting the link from the sign-in screen
 
-## セキュリティ上の判断
-Kiro Crew は「tailnet のスマホ用 QR」では更新用 Cookie を出さない設計にしている。このPRは通常のログインリンクを使うため、**iPhone に30日間延長できるログインが残る**。毎日 QR を読み直す手間を避けるための選択で、範囲は tailnet 内に限られる。iPhone を紛失したときは Kiro Crew でログアウト(`/api/auth/logout`)して取り消すこと。
-
-## #7 AI会議: Claude Code・Codex・Kiro の3者会議（Claude/Codex は Kiro Crew 外で実行）
-
-## 概要
-
-AI会議の参加者を、参加者ごとに **Kiro／Claude Code／Codex** から選べるようにしました。
-
-- **Kiro** は Kiro Crew 内（Ghost Foreman 管理スロット、アプリの `meeting-participant` エージェント）で動きます。
-- **Claude Code と Codex は Kiro Crew 外**で、Ghost Foreman が CLI を直接起動します。Kiro Crew 0.12.2 ではアプリが自分のスロットのバックエンドを選べないためです（アプリのトークンでは `/api/spawn`・`/api/acp-backends` が使えず、`ctx.spawn` にもバックエンド指定がない）。
-- 持ち主の方針（企画書2章に原文で追記）:
-  - 開発作業・進行管理は引き続きKiro Crewの既存機能を利用する。
-  - ブレストに限り、Claude CodeとCodexの直接起動を認める。
-  - 会議参加者にはツール操作を許可せず、文章の入出力に限定する。
-  - 緊急停止・実行記録・メモリ管理はGhost Foreman側で実装する。
-  - Kiro Crew外での実行であることを明示する。
-
-## 変更内容
-
-- `backend/external_ai.py`（新規）: Claude Code／Codex の起動
-  - ツール・MCP・Web検索・フックを無効にし、許可したものだけの環境変数で起動します（APIキーは渡しません）。
-  - ツールの使用やAPIキーの要求を検出したら、プロセスを終了させます。
-  - 同時実行は2件まで、空きメモリが1.5GB以上あるときだけ起動します。
-  - 実行ごとに `external_runs` に記録します（プロンプトは SHA-256 のみ）。費用は「未確認」と表示し、$0 にはしません。
-  - 緊急停止とアプリ停止で、実行中の CLI をすべて終了させます。
-- `backend/meeting.py`: 参加者ごとのAI選択と、第0ラウンドの参加確認（各AIが名乗る）を追加しました。実行場所は議事録（`participants_detail`）と画面に「Kiro Crew で実行」「Kiro Crew 外で実行」と表示します。
-- UI: 参加者ごとのAI選択、使えるかどうかの表示と再確認ボタン、Kiro Crew 外で動くことの注意書きを追加しました。設定タブに外部実行の記録を表示します。
-- 会議用エージェント `agents/meeting-participant.json`:
-  - Kiro Crew は、内蔵の `kirocrew-guide`／`kirocrew-mate` がツールを公開するまで Kiro のセッションを始めません。そのため、読むだけのツールを1つずつ（`search_docs`、`find_capabilities`）だけ見えるようにしました（持ち主承認済み）。どちらも自動承認しないので、使おうとすると人間の承認待ちになります。
-  - エージェントはファイル名ではなく、ファイル内で宣言した名前（`meeting-participant`）で指定します。ファイル名では Kiro Crew が見つけられません。
-- 不具合修正:
-  - Gateway のスロットキーにランダムな接尾辞を付けました。スロットIDが再利用されても、削除済みスロットのセッションや会話を再開しません。修正前は、別の会議の会話を引き継ぐおそれがありました。
-  - 緊急停止の途中で、すでに消えていたスロット（404）を「失敗」と数えないようにしました。404 以外のエラーは、これまでどおり失敗として扱います。
-  - 緊急停止と CLI の起動が重なったときの取りこぼしを直しました。起動の最終確認から、プロセスが管理対象に入るまでの間に停止が来ると、そのプロセスが止まらずに動き続けていました。また、同時に起動すると上限（2件）を超えることがありました（6件同時の起動で5件まで動いた）。これを直しました。起動枠をロックの中で先に確保し、プロセスを作った直後にロックの中で停止をもう一度確認します。修正前のコードで失敗するテストを6件追加しました。実際の Windows プロセス（子プロセスを起こす代わりのプログラム）でも、停止のタイミングを変えて24回試し、取り残しは0件でした。
-  - Windows では、CLI ごとに Job Object を使うようにしました（`backend/winjob.py`）。CLI を一時停止した状態で作り、Job Object に入れてから動かすので、最初の子プロセスも必ず Job Object の中で生まれます。緊急停止は Job Object ごと終了させるので、停止の瞬間に作られかけていた子プロセスも残りません。CLI が終わったときに残っていたプロセスも終了させます。Job Object を用意できないときは、CLI を起動しません。以前の `taskkill /T` だけの停止では、子プロセスを次々に作る CLI の代わりのプログラムで6個が残っていました。実プロセスのテスト9件は、Job Object を外すと9件すべて失敗します。
-  - CLI が子プロセスを残して終了すると、その子が出力をつかんだままになり、会議がタイムアウトまで待ったうえで、もう届いていた回答を捨てていました。CLI が終わった時点で残りを終了させるように直しました（テストの所要時間: 60秒 → 1秒未満）。
-- 権限: 使えなかった `/api/spawn`・`/api/tasks`・`/api/acp-backends` を外し、上記の読み取り専用ツール2つを追加しました。
-- 企画書（2章・3章D・6章・7章）と README を更新しました。
-
-## 実機で確認したこと（live_gateway）
-
-- **3者会議** `mtg-2138b20c`: Claude Code（Kiro Crew 外、claude-sonnet-4-6）、Codex（Kiro Crew 外）、Kiro（Kiro Crew 内）で、参加確認・独立案出し・相互批評・整理が最後まで進みました。全員が `verified=True` で、結果は人間の採用待ちになっています。その前の会議 `mtg-75b86de6` も3者で最後まで進みました。
-- 会議中に参加者がツールを呼んだ記録は、Kiro Crew のセキュリティイベントにありませんでした。
-- **緊急停止** `mtg-60e22649`（Claude Code と Codex の第1ラウンド回答中に停止）:
-  - Ghost Foreman が起動した Claude Code は4秒以内に終了し、記録は `failed: 緊急停止により終了しました` になりました。
-  - 会議は中止され、会議用の Kiro スロットは残っていません。
-  - 停止中の新しい会議は HTTP 409 で拒否されました。
-  - 停止は Gateway の再起動後も保持されています。
-  - Ghost Foreman が起動していない Claude Code（人間の対話セッション）には触れていません。
-- スロットキーの接尾辞は、再起動後の実機で付いていることを確認しました（例: `gf-proj-foreman-slot-23-a3fd8583`）。
-- 単体テスト 78件、`verify_phase1_and_2.py` 8件、UI描画テスト 20件、すべて成功しました。
-
-- Job Object 経由で、本物の Claude Code（3.3秒）と Codex（6.5秒）が起動して回答することを、この PC で確認しました（Gateway の外で実行）。
-
-## 確認していないこと
-
-- 404 を失敗に数えない修正は、単体テストだけで確認しました。実機の停止は修正前のコードで行ったので、その時の結果は `ok:false`（slot-23 が 404）でした。
-- 停止時に **Codex** の CLI が終了するか: 停止した時点で Codex の回答は終わっていたため、実機では確かめていません（単体テストのみ）。
-- 会議用 Kiro が2つの読み取り専用ツールを使おうとした場合に、人間の承認待ちになるか（実機では一度も呼ばれていません）。
-- 名前の修正だけで足りたのか（ツールを1つも見せない設定でも Kiro が起動するか）は、切り分けていません。
-- 参加者5人の会議と、同じサービスの複数体が参加する会議。
-
-## 運用メモ
-
-- Claude Code（`claude` → `/login`）と Codex（`codex login`）に、定額プランのアカウントでログインしておく必要があります。
-- Kiro Crew のアプリ更新は、Python モジュールを再読み込みしません。backend のコードを変えたら Gateway の再起動が必要です。
-- Kiro のセッションがアプリのデータフォルダを使用中だと、Kiro Crew のアプリ更新が失敗し、`apps/.ghost-foreman-data-tmp` が残ります。
+## Security decision
+Kiro Crew is designed not to issue a refresh cookie for the "phone QR on the tailnet". This PR uses the normal login link, so **a login that can be extended for 30 days remains on the iPhone**. This is a choice to avoid the trouble of re-reading the QR every day, and the scope is limited to inside the tailnet. If you lose the iPhone, log out in Kiro Crew (`/api/auth/logout`) to revoke it.
+
+## #7 AI meeting: three-party meeting of Claude Code, Codex, and Kiro (Claude/Codex run outside Kiro Crew)
+
+## Overview
+
+The participants of an AI meeting can now be chosen per participant from **Kiro / Claude Code / Codex**.
+
+- **Kiro** runs inside Kiro Crew (a Ghost Foreman managed slot, the app's `meeting-participant` agent).
+- **Claude Code and Codex run outside Kiro Crew**, and Ghost Foreman starts the CLI directly. This is because in Kiro Crew 0.12.2 an app cannot choose the backend of its own slots (with the app token, `/api/spawn` and `/api/acp-backends` cannot be used, and `ctx.spawn` has no backend option).
+- The owner's policy (added verbatim to Chapter 2 of the plan):
+  - Development work and progress management continue to use Kiro Crew's existing features.
+  - For brainstorming only, direct starting of Claude Code and Codex is allowed.
+  - Meeting participants are not allowed to operate tools, and are limited to text input and output.
+  - Emergency stop, run records, and memory management are implemented on the Ghost Foreman side.
+  - It is stated clearly that this runs outside Kiro Crew.
+
+## Changes
+
+- `backend/external_ai.py` (new): starting Claude Code / Codex
+  - Tools, MCP, web search, and hooks are disabled, and the CLI is started with only the environment variables that are allowed (no API key is passed).
+  - If use of a tool or a request for an API key is detected, the process is ended.
+  - At most 2 run at once, and a start is allowed only when free memory is 1.5 GB or more.
+  - Every run is recorded in `external_runs` (the prompt only as a SHA-256). The cost is shown as "unconfirmed", not $0.
+  - Emergency stop and app shutdown end every running CLI.
+- `backend/meeting.py`: added the choice of AI per participant and a round-0 participation check (each AI states its name). Where it ran is shown in the minutes (`participants_detail`) and on the screen as "Run in Kiro Crew" or "Run outside Kiro Crew".
+- UI: added the AI choice per participant, the display of whether each is available with a recheck button, and a note that they run outside Kiro Crew. The settings tab shows the record of external runs.
+- Meeting agent `agents/meeting-participant.json`:
+  - Kiro Crew does not start a Kiro session until the built-in `kirocrew-guide` / `kirocrew-mate` expose their tools. So only one read-only tool each (`search_docs`, `find_capabilities`) was made visible (approved by the owner). Neither is auto-approved, so using one waits for human approval.
+  - The agent is specified by the name declared inside the file (`meeting-participant`), not by the file name. Kiro Crew cannot find it by the file name.
+- Bug fixes:
+  - Added a random suffix to the Gateway's slot key. Even if a slot ID is reused, the session or conversation of a deleted slot is not resumed. Before the fix, it could carry over the conversation of another meeting.
+  - In the middle of an emergency stop, a slot that had already disappeared (404) is no longer counted as a "failure". Errors other than 404 are still treated as failures as before.
+  - Fixed a miss when an emergency stop and a CLI start overlapped. If a stop came between the final check at start and the process entering management, that process was not stopped and kept running. Also, starting at the same time could exceed the limit (2) (with 6 started at once, 5 ran). Both are fixed. The start slot is reserved first inside the lock, and the stop is checked again inside the lock right after the process is created. Added 6 tests that fail on the code before the fix. With a real Windows process (a stand-in program that spawns child processes), 24 trials with varied stop timing left 0 stragglers.
+  - On Windows, a Job Object is now used for each CLI (`backend/winjob.py`). The CLI is created in a suspended state and started after being put in the Job Object, so even the first child process is always born inside the Job Object. The emergency stop ends the whole Job Object, so a child process that was being created at the moment of the stop is not left behind either. Processes left over when the CLI ends are also ended. If a Job Object cannot be prepared, the CLI is not started. With the earlier stop by `taskkill /T` alone, 6 were left over for a stand-in program that spawns child processes one after another. The 9 real-process tests all fail if the Job Object is removed.
+  - When a CLI exited and left a child process, that child held the output, and the meeting waited until the timeout and then discarded an answer that had already arrived. The remainder is now ended when the CLI ends (test duration: 60 seconds → under 1 second).
+- Permissions: removed `/api/spawn`, `/api/tasks`, and `/api/acp-backends`, which could not be used, and added the two read-only tools above.
+- Updated the plan (Chapters 2, 3D, 6, and 7) and the README.
+
+## What was confirmed on a real machine (live_gateway)
+
+- **Three-party meeting** `mtg-2138b20c`: with Claude Code (outside Kiro Crew, claude-sonnet-4-6), Codex (outside Kiro Crew), and Kiro (inside Kiro Crew), the participation check, independent ideas, mutual critique, and organization all ran to the end. Everyone was `verified=True`, and the result is waiting for the human to adopt. The earlier meeting `mtg-75b86de6` also ran to the end with three parties.
+- There was no record in Kiro Crew's security events of a participant calling a tool during the meetings.
+- **Emergency stop** `mtg-60e22649` (stopped while Claude Code and Codex were answering round 1):
+  - The Claude Code that Ghost Foreman started ended within 4 seconds, and the record became `failed: ended by emergency stop`.
+  - The meeting was aborted, and no Kiro slot for the meeting was left.
+  - A new meeting while stopped was rejected with HTTP 409.
+  - The stop was kept after the Gateway restarted.
+  - A Claude Code that Ghost Foreman did not start (the human's interactive session) was not touched.
+- Confirmed on a real machine after the restart that the slot key suffix is attached (for example `gf-proj-foreman-slot-23-a3fd8583`).
+- 78 unit tests, 8 items of `verify_phase1_and_2.py`, and 20 UI rendering tests all passed.
+
+- Confirmed on this PC (running outside the Gateway) that a real Claude Code (3.3 seconds) and a real Codex (6.5 seconds) start and answer through the Job Object.
+
+## What was not confirmed
+
+- The fix that does not count 404 as a failure was confirmed only by unit tests. The real-machine stop was done with the code before the fix, so the result then was `ok:false` (slot-23 was 404).
+- Whether the **Codex** CLI ends at a stop: Codex's answer had already finished when the stop happened, so it was not checked on a real machine (unit tests only).
+- Whether it waits for human approval when the meeting Kiro tries to use one of the two read-only tools (it was never called on the real machine).
+- Whether the name fix alone was enough (whether Kiro starts even with a setting that shows no tool at all) was not isolated.
+- A meeting with 5 participants, and a meeting where several of the same service take part.
+
+## Operating notes
+
+- Claude Code (`claude` → `/login`) and Codex (`codex login`) must be logged in with a flat-rate plan account.
+- Updating a Kiro Crew app does not reload Python modules. A Gateway restart is needed after changing backend code.
+- If a Kiro session is using the app's data folder, the Kiro Crew app update fails and `apps/.ghost-foreman-data-tmp` is left behind.
 
-## #8 AI会議: Gemini を参加者に追加（未公開情報の送信は会議ごとに許可）
+## #8 AI meeting: add Gemini as a participant (sending unpublished information is allowed per meeting)
 
-## 概要
+## Overview
 
-AI会議の参加者（または整理役）に **Gemini** を選べるようにしました。Gemini API の無料枠を Ghost Foreman が呼び出します。画面と議事録には「Kiro Crew 外で実行（Gemini API 無料枠）」と表示します。API は文章を返すだけで、ツールは使えません。
+**Gemini** can now be chosen as a participant (or organizer) of an AI meeting. Ghost Foreman calls the Gemini API free tier. The screen and the minutes show "Run outside Kiro Crew (Gemini API free tier)". The API only returns text and cannot use tools.
 
-会議の内容（議題・各AIの案など）は未公開の制作情報です。そのため、**Gemini に送ってよいかを会議ごとに人間が選ぶ**ようにしました（持ち主の決定）。
+The content of a meeting (the topic, each AI's proposals, and so on) is unpublished production information. So the human now chooses **per meeting whether it may be sent to Gemini** (the owner's decision).
 
-## 会議ごとの送信許可
+## Per-meeting permission to send
 
-- 会議フォームで Gemini を選ぶと、「この会議の内容を Gemini 無料枠に送ることを許可する（この会議だけ）」のチェック欄が出ます。チェックを入れるまで「開催」は押せません。開催するとチェックは外れます。
-- サーバー側でも確かめます。Gemini が入った会議は、送信内容に `allow_unpublished_to_gemini: true`（真偽値の true だけ）がなければ開始を断ります。断ったときは、スロットも会議の記録も作らず、どの AI にも何も送りません。
-- 許可は議事録（`gemini_consent`）に残り、その会議が終わると消えます。全体設定 `allow_unpublished_to_free_tier` は読みも書きもしません。
+- When Gemini is chosen in the meeting form, a checkbox "Allow sending the content of this meeting to the Gemini free tier (this meeting only)" appears. "Start" cannot be pressed until it is checked. After a meeting starts, the checkbox is cleared.
+- It is also checked on the server side. A meeting that includes Gemini refuses to start unless the request has `allow_unpublished_to_gemini: true` (only the boolean true). When it refuses, no slot and no meeting record is created, and nothing is sent to any AI.
+- The permission is kept in the minutes (`gemini_consent`) and disappears when the meeting ends. The global setting `allow_unpublished_to_free_tier` is neither read nor written.
 
-## 無料枠を守る仕組み
+## Protecting the free tier
 
-- 会議の Gemini は、新しく追加した `LlmRouter.gemini_only()` を使います。Gemini 以外は呼びません。
-- 無料枠の上限やキーの拒否で答えられないときは、その参加者の答えはなしになります。Kiro が代わりに答えることも、有料 API に切り替わることもありません。
-- 上限に達すると待機時間が設定され、その間は Gemini 入りの会議を、何も送らずに断ります。
-- 判定用の `complete()` と同じ Gemini 呼び出し部分を共有するよう整理しました。`complete()` の動きは変えていません。
+- Gemini in a meeting uses the newly added `LlmRouter.gemini_only()`. It does not call anything other than Gemini.
+- When it cannot answer because of the free-tier limit or a key rejection, that participant has no answer. Kiro does not answer in its place, and it does not switch to a paid API.
+- When the limit is reached, a waiting time is set, and during it a meeting that includes Gemini is refused without sending anything.
+- Reorganized so that the same Gemini call part as the judging `complete()` is shared. The behavior of `complete()` is unchanged.
 
-## 緊急停止
+## Emergency stop
 
-- Gemini への HTTP 通信は途中で止められません。そのため、**Gemini API への通信を1回送る直前に、毎回停止状態を確認します**（モデル一覧の取得と、試す各モデル）。停止していれば、それ以降は何も送りません（持ち主の指示）。
-  - 修正前は、1つ目のモデルが回答している間に停止がかかっても、そのモデルが 503 などで失敗すると、同じ内容を次のモデルに送り直していました。
-- すでに送信済みの通信に停止後に届いた回答は使いません。
-- 停止は、無料枠の上限やキーの問題としては扱いません。待機時間を設定せず、キーを「拒否」扱いにもしません。
+- An HTTP communication to Gemini cannot be stopped midway. So **the stopped state is checked every time, just before sending one communication to the Gemini API** (fetching the model list, and each model tried). If it is stopped, nothing is sent after that (the owner's instruction).
+  - Before the fix, even if a stop came while the first model was answering, if that model failed with 503 or similar, the same content was re-sent to the next model.
+- An answer that arrives after the stop for a communication already sent is not used.
+- A stop is not treated as a free-tier limit or a key problem. It does not set a waiting time, and does not treat the key as "rejected".
 
-## テスト
+## Tests
 
-- `tests/test_meeting_gemini.py` を追加しました（16件）。本物の `LlmRouter` に偽の Gemini クライアントをつないで、次のことを確かめています。
-  - 許可ありの会議では Gemini が参加し、本人確認・モデル名・使用記録（費用は「未確認」）が残る。
-  - 許可なしの会議は、`false`・`"true"`・`1` などのどれでも断られ、何も作らず何も送らない。
-  - 整理役が Gemini の場合も許可が必要。
-  - 許可は会議ごとで、全体設定は変わらない。
-  - 無料枠の上限に達しても代わりの AI は答えず、次の会議は送信前に断られる。
-  - 停止中は送信しない。停止後に届いた回答は使われない。
-  - HTTP の本文では、真偽値の true だけが許可として扱われる。
-- 送信ごとの停止確認は、本物の `GeminiClient` に偽の HTTP 層をつないで確かめています。
-  - 停止確認がない場合、3つのモデルに送ることを確認しました（このテストが問題を見つけられることの確認）。
-  - 1つ目の送信中に停止すると、送るのはその1件だけになります。
-  - 送る前に停止していれば、モデル一覧も含めて何も送りません。
-  - 会議の中で Gemini の回答中に停止しても、送信は1件だけです。
-  - 会議から停止確認を外すと、会議のテストが失敗します（エラーの最後が3つ目のモデルの 503 になります）。
-- 画面テストに10件を追加しました。Gemini の表示、チェック欄、開催ボタンの無効化、送信内容、チェックの初期化、許可なしの会議、議事録の表示を確かめています。
-- 単体テスト94件、受け入れテスト8件、画面テスト30件、すべて成功しました。
+- Added `tests/test_meeting_gemini.py` (16 tests). They connect a fake Gemini client to the real `LlmRouter` and check the following.
+  - In a meeting with permission, Gemini takes part, and the identity check, the model name, and the usage record (cost "unconfirmed") are kept.
+  - A meeting without permission is refused for any of `false`, `"true"`, `1`, and so on, and creates nothing and sends nothing.
+  - Permission is also needed when the organizer is Gemini.
+  - Permission is per meeting, and the global setting does not change.
+  - Even at the free-tier limit no substitute AI answers, and the next meeting is refused before sending.
+  - Nothing is sent while stopped. An answer that arrives after the stop is not used.
+  - In the HTTP body, only the boolean true is treated as permission.
+- The per-send stop check is verified by connecting a fake HTTP layer to the real `GeminiClient`.
+  - Without the stop check, it sends to 3 models (this confirms the test can find the problem).
+  - If a stop comes during the first send, only that one is sent.
+  - If it is already stopped before sending, nothing is sent, including the model list.
+  - Even if a stop comes while Gemini is answering inside a meeting, only one send happens.
+  - If the stop check is removed from the meeting, the meeting test fails (the end of the error is the 503 of the third model).
+- Added 10 screen tests. They check the Gemini display, the checkbox, disabling the start button, the request content, clearing the checkbox, a meeting without permission, and the minutes display.
+- 94 unit tests, 8 acceptance tests, and 30 screen tests all passed.
 
-## 実機で確認したこと（live_gateway、持ち主が許可した公開情報の議題）
+## What was confirmed on a real machine (live_gateway, topics of public information permitted by the owner)
 
-- **許可なし**：許可の値がない場合も、文字列の `"true"` の場合も、HTTP 400 で断られました。会議は作られず、Gemini への送信も0件でした。
-- **4種類の AI での会議** `mtg-c0ff1200`（Claude Code・Codex・Gemini・Kiro、整理役は Kiro、104秒）：
-  - 参加確認から整理まで最後まで進み、5者とも本人確認済み（verified）になりました。
-  - Gemini は `gemini-3.5-flash-lite` で3回呼ばれ、すべて成功しました。費用は「未確認」と記録されています。
-  - 議事録には `gemini_consent: allowed=True, scope=この会議のみ` が残りました。会議の後も、全体設定 `allow_unpublished_to_free_tier` は False のままです。
-  - 会議用スロットは残っていません。
-- **緊急停止** `mtg-fc2a21d2`（Gemini と Kiro、参加確認の直後に停止）：
-  - 停止は「成功」で、エラーはありませんでした。
-  - 停止の直前に送っていた第1ラウンドの Gemini への通信は、停止の約1秒後に回答が届きましたが、使われていません（第1ラウンドの発言は記録されていません）。
-  - 停止の後、別のモデルへの再試行も、第2ラウンドの送信もありませんでした。待機時間も設定されず、Gemini は「使えます」のままです。
+- **Without permission**: both when the permission value is missing and when it is the string `"true"`, it was refused with HTTP 400. No meeting was created, and there were 0 sends to Gemini.
+- **Meeting with 4 kinds of AI** `mtg-c0ff1200` (Claude Code, Codex, Gemini, Kiro; organizer Kiro; 104 seconds):
+  - It ran from the participation check to the organization, and all 5 became identity-verified (verified).
+  - Gemini was called 3 times with `gemini-3.5-flash-lite`, and all succeeded. The cost is recorded as "unconfirmed".
+  - The minutes kept `gemini_consent: allowed=True, scope=this meeting only`. After the meeting, the global setting `allow_unpublished_to_free_tier` stays False.
+  - No meeting slot was left.
+- **Emergency stop** `mtg-fc2a21d2` (Gemini and Kiro, stopped right after the participation check):
+  - The stop was a "success" with no errors.
+  - The reply to the round-1 communication sent to Gemini just before the stop arrived about 1 second after the stop, but was not used (no round-1 statement was recorded).
+  - After the stop, there was no retry to another model and no round-2 send. No waiting time was set, and Gemini stays "available".
 
-## 気づいたこと
+## Things noticed
 
-- 参加確認で、Gemini（`gemini-3.5-flash-lite`）が「Anthropic社が開発したAIアシスタント、Claudeです」と名乗りました。
-- どの AI が答えたかは、自己紹介ではなく実際に呼んだ API とモデル名で判定しています。そのため、記録上は「Gemini・本人確認済み」で正しい状態です。
-- ただ、議事録を読む人が混乱するおそれはあります。名乗った名前と実際の AI が合わないときに注意を表示する機能は、まだ付けていません。
+- In the participation check, Gemini (`gemini-3.5-flash-lite`) introduced itself as "Claude, an AI assistant developed by Anthropic".
+- Which AI answered is judged from the API and model name actually called, not the self-introduction. So the record, "Gemini, identity verified", is correct.
+- However, someone reading the minutes may be confused. A feature that shows a warning when the stated name and the actual AI do not match has not been added yet.
 
-## 確認していないこと
+## What was not confirmed
 
-- 停止の確認が「次のモデルへの送信」を実際に止めた場面は、実機では起きていません（停止のとき Gemini は 503 を返さなかったため）。この場面は単体テストで確認しています。
+- A case where the stop check actually stopped a "send to the next model" did not happen on a real machine (Gemini did not return 503 at the stop). This case is confirmed by unit tests.
 
-## #9 AI会議: Gemini に名前を伝え、自己紹介の食い違いを議事録に表示
+## #9 AI meeting: tell Gemini its name, and show self-introduction mismatches in the minutes
 
-## 概要
+## Overview
 
-実機の会議で、Gemini（`gemini-3.5-flash-lite`）が参加確認に「私はGoogleのClaudeではありません、Anthropic社が開発したAIアシスタント、Claudeです」と答えました。どの AI が答えたかの記録は正しいままでしたが（実際に呼んだ API で判定しているため）、議事録を読むと Claude が参加したように見えます。この件に2つの対策を入れました（持ち主の指示）。
+In a real meeting, Gemini (`gemini-3.5-flash-lite`) answered the participation check with "I am not Google's Claude, I am Claude, an AI assistant developed by Anthropic". The record of which AI answered stayed correct (because it is judged by the API actually called), but reading the minutes makes it look as if Claude took part. Two measures were put in for this (the owner's instruction).
 
-## 変更内容
+## Changes
 
-1. **Gemini に「あなたは Gemini です」と伝える。** システム指示の冒頭を「You are Gemini, a large language model made by Google.」にしました。Claude Code と Codex は、各 CLI が自分の名前をモデルに伝えています。API を直接呼ぶ Gemini だけは伝えていませんでした。
-2. **自己紹介が実際の AI と食い違ったら、議事録に注意を表示する。** `check_self_report()` が、名乗った内容と、実際に呼んだ AI を比べます。
-   - `ok`: 自分の名前を名乗っている。
-   - `other_name`: 別の AI の名前が入っている（例: Gemini なのに Claude）。
-   - `no_own_name`: 自分の名前がない。
-   - Kiro が Claude や Anthropic の名前を出しても、注意にはしません。Kiro の Auto モデルは Claude のモデルのことがあるためです。
-   - 食い違いは、参加確認の行と、参加者の下に「⚠️」付きで表示します。議事録には `self_report`・`self_report_check`・`self_report_mismatch` として残ります。
-   - **「本人確認済み」の判定や会議の進行は変えません。**
+1. **Tell Gemini "you are Gemini".** The start of the system instruction is now "You are Gemini, a large language model made by Google." Claude Code and Codex are told their own name by each CLI. Only Gemini, which calls the API directly, had not been told.
+2. **Show a warning in the minutes when the self-introduction does not match the actual AI.** `check_self_report()` compares what was stated with the AI actually called.
+   - `ok`: it states its own name.
+   - `other_name`: the name of another AI is included (for example Claude for a Gemini).
+   - `no_own_name`: its own name is missing.
+   - If Kiro mentions the name Claude or Anthropic, it is not flagged. This is because Kiro's Auto model can be a Claude model.
+   - A mismatch is shown with a "⚠" on the participation check line and under the participant. The minutes keep it as `self_report`, `self_report_check`, and `self_report_mismatch`.
+   - **The "identity verified" judgment and the progress of the meeting are not changed.**
 
-## テスト
+## Tests
 
-- 追加: Python 4件、画面 2件。実機で出た返答そのもの、境界の例、Gemini が Claude と名乗る会議（会議は続き、本人確認済みのまま、注意が出る）を確かめています。
-- 単体テスト98件、受け入れテスト8件、画面テスト32件がすべて成功しました。
+- Added 4 Python tests and 2 screen tests. They check the actual reply seen on the real machine, boundary examples, and a meeting where Gemini says it is Claude (the meeting continues, it stays identity-verified, and the warning appears).
+- 98 unit tests, 8 acceptance tests, and 32 screen tests all passed.
 
-## 実機で確認したこと
+## What was confirmed on a real machine
 
-- 実際の Gemini API に、参加確認の文だけ（議題や制作情報は含まない）を、古い指示で3回、新しい指示で3回聞きました。**どちらも3回とも「Gemini です」と答え、Claude とは名乗りませんでした。**
+- To the real Gemini API, I asked only the participation check sentence (no topic or production information) 3 times with the old instruction and 3 times with the new instruction. **Both times, all 3 answered "I am Gemini", and none said Claude.**
 
-## 確認していないこと
+## What was not confirmed
 
-- **今回の指示の追加で、取り違えが減るかは示せていません。** 取り違えは今回の試行では再現せず、まれに起きるものと見ています。注意の表示は、起きたときに気づけるようにするためのものです。
-- Gateway にはまだ入れていません（更新と再起動はマージ後に行います）。
+- **It has not been shown that adding this instruction reduces the mix-up.** The mix-up did not reproduce in this trial, and I think it happens rarely. The warning display is there so that it can be noticed when it happens.
+- It is not in the Gateway yet (the update and restart are done after the merge).
 
-## #10 UI: やりたいことから始める画面に刷新（技術設定は詳細・設定へ）
+## #10 UI: new screen that starts from what you want to do (technical settings moved to Details & settings)
 
-## 概要
+## Overview
 
-技術者でなくても直感的に使えるよう、画面を「やりたいことから始める」形に作り直しました（持ち主の指示）。技術的な設定と実行記録は「詳細・設定」に移しました。**機能は減らしていません。置き場所と言葉を変えただけです。**
+Rebuilt the screen into a form that "starts from what you want to do", so that people who are not engineers can use it intuitively (the owner's instruction). Technical settings and run records moved to "Details & settings". **No function was reduced. Only the place and the wording changed.**
 
-**この PR は PR #9 の上に積んでいます**（#9 の変更を含む画面ファイルを書き換えているため）。#9 を先にマージしてください。
+**This PR is stacked on top of PR #9** (because it rewrites a screen file that includes #9's changes). Please merge #9 first.
 
-## 変更前と変更後
+## Before and after
 
-- 変更前：7つのタブ（判断待ち／スロット／AI会議／記憶・ルール／ニュース／設定・費用／監査ログ）が並び、会議は参加者ごとに視点と AI を選ぶ形でした。
-- 変更後：最初の画面は「何をしますか？」です。
+- Before: 7 tabs (waiting for decision / slots / AI meeting / memory & rules / news / settings & cost / audit log) were lined up, and in a meeting you chose the viewpoint and the AI for each participant.
+- After: the first screen is "What would you like to do?".
 
-## ホーム
+## Home
 
-- いま必要なこと（判断待ちの件数と「答える」ボタン、相談中・結果待ち）を一番上に出します。
-- やりたいこと5つ：AIたちに相談する／AIからの質問に答える／AIたちの様子を見る／ニュースを調べる／決めたルールを見る。
-- 「いま、どんな状況ですか？」を3つの同じ幅のボタンにしました（家にいる／外出中／おやすみ）。通知の出し方が変わります。
-- **全停止ボタンは、どの画面でもヘッダーに出ます。** 停止中の表示と、再開の確認の文言は変えていません。
-- 各画面の上に「← ホームへ戻る」があります。
+- What is needed now (the number of decisions waiting and an "Answer" button, consultations in progress, and results waiting) is shown at the very top.
+- 5 things you can do: consult the AIs / answer the AIs' questions / see how the AIs are doing / look up news / see the rules you decided.
+- "What is your situation right now?" is now 3 buttons of equal width (At home / Away / Do not disturb). It changes how notifications arrive.
+- **The stop-all button is shown in the header on every screen.** The display while stopped and the wording of the resume confirmation are unchanged.
+- Each screen has "← Back to home" at the top.
 
-## AIたちに相談する
+## Consult the AIs
 
-- 議題を入力し、相談したい AI にチェックを入れるだけで始められます。使える AI は、はじめからチェックされています（Gemini は、会議ごとの許可が必要なので除きます）。使えない AI には理由を出し、選べません。
-- 参加者の視点は自動で割り当てます。視点を自分で決める、同じ AI を何人か入れる、まとめ役を選ぶ、は「くわしく設定する」に移しました。
-- **Gemini を選ぶと、会議ごとの送信許可のチェック欄が出ます。** チェックするまで開始できず、開始ボタンの下に理由を表示します（PR #8 の仕様のままです）。
-- 結果は、幽霊のまとめと「どの案で進めますか？」を先に出します。AI たちのやりとり、参加者ごとの記録は折りたたんでいます。⚠️（自己紹介の食い違い）と Gemini への送信許可の表示は、折りたたまずに出します。
-- 終わった相談は「過去の相談」、失敗した相談は別の折りたたみにして、件数を表示します。
+- You can start by just typing a topic and ticking the AIs you want to consult. AIs that are available are ticked from the start (Gemini is excluded, because it needs per-meeting permission). For AIs that cannot be used, the reason is shown and they cannot be chosen.
+- The participants' viewpoints are assigned automatically. Deciding viewpoints yourself, including several of the same AI, and choosing the summarizer moved to "More settings".
+- For results, the ghost's summary and "Which proposal do we go with?" come first. The exchange between the AIs and the per-participant records are collapsed. The ⚠ (self-introduction mismatch) and the display of the permission to send to Gemini are shown without collapsing.
+- Finished consultations go under "Past consultations", failed consultations go in a separate collapsed section, and the counts are shown.
 
-## 詳細・設定（ふだんは使わない画面）
+## Details & settings (the screens not normally used)
 
-通知・Gemini 送信の常時設定／費用と使用量／外部 AI の実行記録／通知の履歴／判断の記録（監査ログ）／AI の一覧（技術情報）。
+The standing settings for notifications and sending to Gemini / cost and usage / the external AI run record / the notification history / the decision record (audit log) / the list of AIs (technical information).
 
-## 誠実な表示
+## Honest display
 
-- 実接続と模擬の区別は、「本物のAI（実接続）」「デモ用の見本（模擬）」と平易な言葉で常に出します。見本のスロットは、様子の画面には出さず、詳細で見られます。
-- 「Kiro Crew の外で動く AI」の注意書きは、相談の画面に残しています。
-- ヘッダーの「つながっています（Gateway実接続）」は、スマホ用の自動テストが目印にしているため、文字を残しています。
+- The difference between a real connection and a simulation is always shown in plain words: "Real AI (real connection)" and "Sample for the demo (simulated)". Sample slots are not shown on the "how the AIs are doing" screen, and can be seen in the details.
+- The note on "AIs that run outside Kiro Crew" stays on the consultation screen.
+- The header's "Connected (Gateway real connection)" keeps its text because the phone's automated test uses it as a marker.
 
-## テスト
+## Tests
 
-- 画面テスト `tests/ui/render_test.mjs` を新しい操作に合わせて書き直しました（**60項目、すべて成功**）。ホームに技術用語がないこと、各画面へ行って戻れること、停止と再開、Gemini の許可、折りたたみなどを確かめています。
-- 本物の Chrome で、iPhone の画面幅（390px）に合わせて5画面を描き、**横にはみ出す画面がないこと**を確かめました。描いた画像も目で見て、2点（相談の一覧が長すぎる、状況ボタンの幅がそろっていない）を直しました。
+- Rewrote the screen test `tests/ui/render_test.mjs` to match the new operation (**60 items, all passed**). It checks that the home has no technical terms, that you can go to each screen and come back, stop and resume, the Gemini permission, collapsing, and so on.
+- With a real Chrome, I drew 5 screens at an iPhone screen width (390px) and confirmed that **no screen overflows sideways**. I also looked at the drawn images and fixed 2 points (the consultation list was too long, and the situation buttons were not the same width).
 
-## 確認していないこと
+## What was not confirmed
 
-- **Gateway にはまだ入れていません。** 本物の Gateway 上での表示、スマホ用ページ（`ui/m/`）での表示と、その自動テスト（`phone_e2e.mjs`）は、反映してから確認します。
-- 画面の分かりやすさは、私が見ての判断です。実際にお使いになって、言葉や並び順で引っかかるところがあれば教えてください。
+- **It is not in the Gateway yet.** The display on the real Gateway, the display on the phone page (`ui/m/`), and its automated test (`phone_e2e.mjs`) will be confirmed after it is applied.
+- How easy the screen is to understand is my own judgment from looking at it. If you use it and anything about the wording or the order catches you, please tell me.
 
-## #11 fix: PCのダッシュボード画面が接続エラーになる（アプリ自身のAPIの権限を宣言）
+## #11 fix: the PC dashboard screen shows a connection error (declare permission for the app's own API)
 
-## 問題
+## Problem
 
-PC の Kiro Crew ダッシュボードで Ghost Foreman を開くと、次のエラーが出て、画面が何も表示されません。
+When Ghost Foreman is opened in the PC's Kiro Crew dashboard, the following error appears and nothing is shown on the screen.
 
 > `[app-sdk] App "ghost-foreman" not permitted to access /api/apps/ghost-foreman/dashboard. Declared: [/api/slots, /api/chat/slots, …]`
 
-## 原因
+## Cause
 
-- ダッシュボードの画面は、ホームの SDK を通して通信します。この SDK は、アプリのマニフェストで宣言されたパス（完全一致、先頭一致、または末尾の `*`）にしか通信させません。
-- Ghost Foreman の画面は、自分自身の API（`/api/apps/ghost-foreman/...`）を呼びますが、この宣言が**最初の雛形から入っていませんでした**。ほかのアプリは、すべて自分のパスを宣言しています。
-- 今回の画面の作り直しが原因ではありません（作り直す前の画面も、同じ最初の通信で止まります）。今回、本物のダッシュボードを初めて実際に開いて、見つかりました。スマホ用ページは独自の通信方法なので、影響を受けていません。
+- The dashboard screen communicates through the host's SDK. This SDK only lets it communicate with the paths declared in the app manifest (an exact match, a prefix match, or a trailing `*`).
+- Ghost Foreman's screen calls its own API (`/api/apps/ghost-foreman/...`), but this declaration was **missing from the first template**. All the other apps declare their own paths.
+- The cause is not the rebuild of the screen this time (the screen before the rebuild also stops at the same first communication). It was found now because the real dashboard was actually opened for the first time. The phone page uses its own way of communicating, so it is not affected.
 
-## 変更
+## Change
 
-`permissions.api` に、アプリ自身のパスだけを追加します。
+Add only the app's own paths to `permissions.api`.
 
 - `/api/apps/ghost-foreman`
 - `/api/apps/ghost-foreman/*`
 
-ほかのアプリの API や、使っていない `/api/spawn` などは、追加していません。
+Other apps' APIs and unused ones such as `/api/spawn` are not added.
 
-**これは権限の変更です。** アプリを更新すると、Kiro Crew がオーナー（あなた）に承認を求めます。承認するまで、ダッシュボードの画面は使えません。
+**This is a change of permissions.** When the app is updated, Kiro Crew asks the owner (you) for approval. Until you approve, the dashboard screen cannot be used.
 
-## テスト
+## Tests
 
-- `tests/test_manifest.py`（3件）を追加しました。ホームの判定ルールを書き写し、次のことを確かめます。
-  - 画面が呼ぶすべてのパスが、宣言でカバーされている。
-  - 追加したのは、アプリ自身のパスだけである。
-  - 元のマニフェストは、このルールで失敗する。
-- 修正を外すと、3件のうち2件が失敗します。
+- Added `tests/test_manifest.py` (3 tests). They copy the host's judging rule and check the following.
+  - Every path the screen calls is covered by the declaration.
+  - Only the app's own paths were added.
+  - The original manifest fails this rule.
+- If the fix is removed, 2 of the 3 tests fail.
 
-## 確認していないこと
+## What was not confirmed
 
-- **本物のダッシュボードでの動作は、まだ確認できていません。** 承認の操作が必要なため、承認していただいたあとで、PC の画面を開き直して確認します。
+- **Behavior on the real dashboard has not been confirmed yet.** It needs the approval operation, so after you approve I will reopen the PC screen and check.
 
-## #12 docs: READMEと企画書を実際の状態に合わせて訂正（未実装を明記、動画は3分未満）
+## #12 docs: correct the README and plan to the actual state (state what is not implemented, video under 3 minutes)
 
-## 概要
+## Overview
 
-Kiroween への提出に向けて、README と企画書を、**実際にできること**に合わせて直しました。あわせて、デモ動画の方針を公式ルールに合わせました（持ち主の指示）。
+For submission to Kiroween, I corrected the README and the plan to **what actually works**. I also aligned the demo video policy with the official rules (the owner's instruction).
 
-## README（全面的に書き直し）
+## README (rewritten throughout)
 
-- 機能ごとの**実装状況の表**を入れました（実機／一部／模擬／未実装）。
-- これまでの README は、次の2点を実際より進んでいるように書いていました。ここを事実のとおりに直しました。
-  - 音声の読み上げ：コードが存在しません。**未実装**です。
-  - PC 操作権（Desktop Lease）：状態を記録するだけの**模擬**です。
-- 安全設計の節（緊急停止、無料枠の保護、会議ごとの Gemini 送信許可、Kiro Crew の外で動かすブレスト限定の例外）を追加しました。
-- インストール手順を、実際のコマンド（`kirocrew app install`）に直しました。「Kiro Crew なしで試す」手順も書きました。
-- 構成図を、実際のファイルに合わせました。スマホ接続の手順の、文が混ざって壊れていた行を直しました。画面の名前も、新しい画面に合わせました。
+- Added a **table of implementation status** for each feature (real / partial / simulated / not implemented).
+- The earlier README wrote the following 2 points as further along than they really were. I corrected them to the facts.
+  - Reading out by voice: no code exists. It is **not implemented**.
+  - PC control (Desktop Lease): only records state, so it is **simulated**.
+- Added a section on safety design (emergency stop, protecting the free tier, per-meeting permission to send to Gemini, and the exception limited to brainstorming run outside Kiro Crew).
+- Corrected the install steps to the actual command (`kirocrew app install`). I also wrote the steps for "trying it without Kiro Crew".
+- Aligned the structure diagram with the actual files. Fixed a broken line in the phone connection steps where sentences were mixed up. Aligned screen names with the new screen.
 
-## 企画書
+## Plan
 
-- 3章の H・I・J の見出しに、現状の注記を付けました。仕様そのものは減らしていません。
-- 7章に、同じ内容の「実装状況」表を追加しました。
-- 8章を、公式ルールに合わせて書き直しました。
-  - **デモ動画は3分未満です**（企画書は4分としていました）。YouTube に公開で上げ、英語字幕を付けます。構成を2分50秒に組み直しました。
-  - 提出物の一覧（Kiro の使い方の説明は必須）、Best Kiro Crew App、Bonus Blog Prize（dev.to・英語）、Social Blitz Prize、審査用の動作確認手段、12月3日までに提出、を明記しました。
+- Added a note on the current state to the headings of H, I, and J in Chapter 3. The specification itself was not reduced.
+- Added the same "Implementation status" table to Chapter 7.
+- Rewrote Chapter 8 to match the official rules.
+  - **The demo video is under 3 minutes** (the plan said 4 minutes). Upload it publicly to YouTube and add English subtitles. The structure was reorganized to 2 minutes 50 seconds.
+  - Stated the list of deliverables (the description of how Kiro was used is required), Best Kiro Crew App, Bonus Blog Prize (dev.to, English), Social Blitz Prize, the ways for the judges to check that it works, and submitting by December 3.
 
-## 確認したこと
+## What was confirmed
 
-- Kiro Crew と aiohttp を、どちらも読み込めない状態にして、README の「Kiro Crew なし」の手順を実行しました。単体テスト101件がすべて通り、`dev_server.py` は模擬のデータ（18スロット、実接続0）を出しました。
-- README に書いた内容を、コードと突き合わせて確かめました（自動承認は `foreman_*` だけ、判定役が使えないと保留、など）。
-- 個人情報が入っていないことを確かめました。
+- With neither Kiro Crew nor aiohttp importable, I ran the README's "Without Kiro Crew" steps. All 101 unit tests passed, and `dev_server.py` produced the simulated data (18 slots, 0 real connections).
+- I checked what the README says against the code (auto-approval is only `foreman_*`, hold when the judging role is unavailable, and so on).
+- I confirmed that no personal information is included.
 
-## 確認していないこと
+## What was not confirmed
 
-- README の「実機のインストール手順」を、まっさらな Kiro Crew で最初から通し直してはいません。コマンド名は、実際に使えるものを確認しました。
-- 実際の iPhone へのプッシュ通知の到達は、未確認のままです（表にそう書いています）。
-- `dev_server.py` が出す画面は、作り直す前の古いものです（README に書いています）。審査用に新しい画面にそろえるかは、別に相談します。
+- I have not re-run the README's "real-machine install steps" from the start on a clean Kiro Crew. I confirmed that the command names are ones that actually work.
+- Actual push-notification delivery to a real iPhone is still unconfirmed (the table says so).
+- The screen that `dev_server.py` shows is the old one from before the rebuild (the README says so). Whether to align it with the new screen for judging will be discussed separately.
 
-## #13 feat: 日本語/English 切り替え
+## #13 feat: Japanese/English switch
 
-﻿## 概要
-画面（PC・スマホ）に日本語/English の切り替えを追加しました。英語を選ぶと、AI会議の発言も英語で行います。
+## Overview
+Added a Japanese/English switch to the screens (PC and phone). When English is chosen, the AI meeting statements are also made in English.
 
-## 確認済み
-- Python単体テスト 103件 OK
-- 画面の描画テスト 95件、翻訳辞書テスト 11件（全文言に英訳あり・変数一致）OK
+## Confirmed
+- 103 Python unit tests OK
+- 95 screen rendering tests and 11 translation dictionary tests (every text has an English translation, and the variables match) OK
 
-## 未確認
-- 実機（Gateway）上での表示。マージ後にデプロイして、スマホE2EとChromeで確認します。
+## Not confirmed
+- Display on a real machine (Gateway). After the merge I will deploy and check with the phone E2E and Chrome.
 
-## 注意
-Pythonを変更したため、反映には update と kirocrew restart が必要です。
+## Note
+Because Python was changed, an update and `kirocrew restart` are needed to apply it.
 
-## #14 fix: 英語の議事録の取りこぼし修正
+## #14 fix: missed items in the English minutes
 
-﻿## 概要
-PR #13 のあとに実機の英語会議で見つかった取りこぼしの修正です。
+## Overview
+A fix for items missed, found in a real-machine English meeting after PR #13.
 
-## 変更
-- 英語の会議では「参加確認」のお願い文も英語にしました（これまでは日本語で、AIが「準備OK」と返していました）
-- 議事録の ［Kiro Crew 外で実行（Gemini API 無料枠）］ が英語表示で崩れる点を修正
-- スマホE2Eの待ち合わせを安定化（サインイン欄が出るまで待つ）
+## Changes
+- In English meetings, the request text of the "participation check" is now English too (until now it was Japanese, and the AIs answered "ready")
+- Fixed the point where the [Run outside Kiro Crew (Gemini API free tier)] in the minutes broke in the English display
+- Stabilized the phone E2E waiting (wait until the sign-in field appears)
 
-## 確認済み
-- Python 103件、画面テスト 95件、翻訳テスト OK
-- PR #13 のデプロイ後に、実機で英語のAI会議（Claude Code・Codex・Gemini・Kiro）を実行。議事録の固定文言はすべて英訳されることを確認（AIの自己紹介の「準備OK」のみ、この修正で解消）
+## Confirmed
+- 103 Python tests, 95 screen tests, and the translation tests OK
+- After deploying PR #13, ran an English AI meeting (Claude Code, Codex, Gemini, Kiro) on a real machine. Confirmed that all the fixed text in the minutes is translated into English (only the "ready" in an AI's self-introduction is resolved by this fix)
 
-## 未確認
-- この修正を入れた状態での実機の英語会議（デプロイ後に再確認します）
+## Not confirmed
+- A real-machine English meeting with this fix in place (to be rechecked after deployment)
 
-## #15 feat: 審査用デモを新画面にそろえる（日英・外部接続なし）
+## #15 feat: align the judging demo with the new screen (Japanese/English, no external connection)
 
-﻿## 概要
-審査用の模擬デモを、実機と同じ新しい画面（日本語/English）にそろえました。見本データはブラウザの中だけで動き、実際のAI契約・APIキー・個人のPCには接続できない作りです。
+## Overview
+Aligned the simulated demo for judging with the same new screen as the real machine (Japanese/English). The sample data runs only inside the browser, and it is built so that it cannot connect to real AI contracts, API keys, or a personal PC.
 
-## 変更
-- `demo/index.html`: 実機と同じ画面（`ui/dist/index.mjs`）を、見本データで表示。画面に「デモ用の見本（模擬）」と出ます
-- `demo/engine.mjs`: 見本データの簡易エンジン。質問への回答（今回だけ／恒久ルールは明示したときだけ）、担当AIへの再確認は1回まで、緊急停止と人間だけの解除、4つのAIの相談（Geminiは`true`の許可がないと拒否、固定の見本の発言）、日英切り替え
-- **会議の採用案を見本のAIに渡せます**（今回の修正）。実機では本物のAIだけが相手ですが、模擬モードでは見本のAIも選べます。画面に「見本のAIに頼みます。実際のAIには何も送られません」と表示し、見本のAIには「受け取った」という記録が残るだけです
-- ページの CSP は `connect-src 'none'`。fetch・WebSocket など外への接続はすべてブロックされます。入力したニュースのURLも開きません
-- `dev_server.py`: `demo/` と `ui/` の**ファイルだけ**を配信し、それ以外のファイルは404です。ただし、**Pythonバックエンドの模擬API（`/api/...`）も 127.0.0.1 で残っています**（API確認用。デモ画面は使わず、CSPのため呼べません。ニュースのAPIは入力された公開URLを取得できるので、ローカル専用のツールとして扱ってください）。公開する静的コピーには `/api` はありません
-- 相談画面の初期の「視点」が日本語の固定文字だったため、英語にしても日本語のままだった点を修正
-- README の「Without Kiro Crew」を「Demo with sample data」に書き換え、企画書の審査用の動作確認手段を更新
+## Changes
+- `demo/index.html`: shows the same screen as the real machine (`ui/dist/index.mjs`) with sample data. The screen shows "Sample for the demo (simulated)"
+- `demo/engine.mjs`: a simple engine for the sample data. Answering questions (this time only / a permanent rule only when stated explicitly), rechecking with the responsible AI only once, emergency stop and human-only release, consulting four AIs (Gemini is refused unless permission is `true`, with fixed sample statements), and the Japanese/English switch
+- **The adopted proposal of a meeting can be handed to a sample AI** (this change). On a real machine the only counterparts are real AIs, but in simulated mode sample AIs can be chosen too. The screen shows "This is ordered from a sample AI. Nothing is sent to a real AI", and the sample AI only keeps a record that it "received" it
+- The page's CSP is `connect-src 'none'`. Every connection to the outside, such as fetch and WebSocket, is blocked. It does not open a news URL that is typed in either
+- `dev_server.py`: serves **only the files** of `demo/` and `ui/`, and every other file is 404. However, **the Python backend's simulated API (`/api/...`) also remains on 127.0.0.1** (for checking the API. The demo screen does not use it, and cannot call it because of the CSP. The news API can fetch a public URL that is entered, so treat it as a local-only tool). The public static copy has no `/api`
+- Fixed the point where the initial "viewpoint" on the consultation screen was fixed Japanese text, so it stayed Japanese even when switched to English
+- Rewrote the README's "Without Kiro Crew" as "Demo with sample data", and updated the plan's way for judges to check that it works
 
-## 確認済み
-- Python 107件 OK
-- `tests/demo/engine_test.mjs` OK（見本のAIが採用案を受け取る確認を追加）
-- `tests/demo/browser_test.mjs`（実Chrome）21件 OK: 英語/日本語の切り替え、質問への回答、相談、**採用案を見本のAIに渡す**、緊急停止と解除、すべてのリクエストが自分のサーバーへのGETだけであること、ページ自身のfetch/WebSocketがCSPで拒否されること
-- 画面の描画テスト 95件、翻訳テスト OK
+## Confirmed
+- 107 Python tests OK
+- `tests/demo/engine_test.mjs` OK (added a check that a sample AI receives the adopted proposal)
+- `tests/demo/browser_test.mjs` (real Chrome) 21 items OK: switching English/Japanese, answering a question, consulting, **handing the adopted proposal to a sample AI**, emergency stop and release, that every request is only a GET to its own server, and that the page's own fetch/WebSocket are refused by the CSP
+- 95 screen rendering tests and the translation tests OK
 
-## 未実施
-- GitHub Pages での公開（別のPRで、デモに必要な静的ファイルだけを公開します）
+## Not done
+- Publishing on GitHub Pages (a separate PR will publish only the static files the demo needs)
 
-## #16 docs: .kiro仕様書の再構成・Kiro利用説明・動画台本・ブログ下書き
+## #16 docs: restructure the .kiro specs, Kiro usage description, video script, blog draft
 
-﻿## 概要
-提出に必要な文書をそろえました。コードの変更はありません。
+## Overview
+Put together the documents needed for submission. There are no code changes.
 
-## 内容
-- `.kiro/specs/ghost-foreman/{requirements,design,tasks}.md`: 実際のPR履歴（#1〜#14）とコード・テストから再構成。冒頭に「2026-11-19に事後で再構成した」と明記し、各要件に「実機／一部／模擬／未実装」を付けました。元の20行の仕様は `original-spec.md` に移しました
-- `docs/KIRO_USAGE.md`: Kiroの使い方（必須の提出文）。使わなかったもの（フック・Powers・Kiroのspec workflow・property-based test）も正直に記載
-- `docs/DEMO_SCRIPT.md`: 3分未満（目標2:50）の動画の絵コンテと英語字幕、録画前チェックリスト
-- `docs/BLOG_DRAFT.md`: dev.to 用の英語ブログ下書き（公開前の確認事項つき。published: false）
+## Content
+- `.kiro/specs/ghost-foreman/{requirements,design,tasks}.md`: restructured from the actual PR history (#1-#14) and the code and tests. The start states clearly that "this was restructured after the fact on 2026-11-19", and each requirement is marked "real / partial / simulated / not implemented". The original 20-line specification moved to `original-spec.md`
+- `docs/KIRO_USAGE.md`: how Kiro was used (the required submission text). It also honestly states what was not used (hooks, Powers, Kiro's spec workflow, property-based tests)
+- `docs/DEMO_SCRIPT.md`: the storyboard and English subtitles of the video under 3 minutes (target 2:50), and a checklist before recording
+- `docs/BLOG_DRAFT.md`: an English blog draft for dev.to (with items to confirm before publishing; published: false)
 
-## 確認
-- 個人情報（PCのユーザー名・tailnet名・端末名・メールアドレス）の検索: 該当なし
-- 書いた状況表は README / 企画書の実装状況と同じ内容
+## Checked
+- Search for personal information (the PC user name, tailnet name, device name, e-mail address): no matches
+- The status table I wrote has the same content as the README / plan implementation status
 
-## 注意
-- 仕様書はあとから再構成したものです。「仕様を先に書いて開発した」とは書いていません
-- 動画とブログの公開、Devpostへの提出は人間の作業です
+## Note
+- The specification was restructured afterward. It is not written as if "the specification was written first and development followed"
+- Publishing the video and the blog, and submitting to Devpost, are the human's work
 
-## #17 ci: デモをGitHub Pagesで公開（必要な静的ファイルだけ）
+## #17 ci: publish the demo on GitHub Pages (only the needed static files)
 
-﻿## 概要
-模擬デモをGitHub Pagesで公開するための仕組みです。**公開するのは、デモに必要な静的ファイル5つ＋案内ページだけ**です。
+## Overview
+A mechanism for publishing the simulated demo on GitHub Pages. **What is published is only 5 static files the demo needs + a guide page.**
 
-## 公開されるファイル（`scripts/build_demo_site.py` の明示リスト）
-- `demo/index.html`、`demo/engine.mjs`、`demo/sdk.mjs`
-- `ui/dist/index.mjs`（画面のコード）、`ui/m/vendor/react.mjs`（React）
-- `index.html`（デモへの案内）、`.nojekyll`
+## Files published (the explicit list in `scripts/build_demo_site.py`)
+- `demo/index.html`, `demo/engine.mjs`, `demo/sdk.mjs`
+- `ui/dist/index.mjs` (the screen code), `ui/m/vendor/react.mjs` (React)
+- `index.html` (the guide to the demo), `.nojekyll`
 
-backend、data、tests、docs、agents、`.kiro` などは**一切含まれません**。リポジトリのルートをそのまま公開する設定（ブランチ公開）は使わず、GitHub Actions が作った `_site` だけをアップロードします。
+backend, data, tests, docs, agents, `.kiro`, and so on are **not included at all**. The setting that publishes the repository root as it is (branch publishing) is not used, and only the `_site` that GitHub Actions builds is uploaded.
 
-## 確認済み
-- `tests/test_demo_site.py`（5件）: 公開ファイルがリストと完全に一致する／`.py`・`.db`・`.md`・`.json`・`backend/`・`data/`・`tests/`・`docs/`・`.kiro/` などが入らない／デモが読み込むファイルがすべてサイトの中にある（絶対パスがない）／CSP `connect-src 'none'`／ワークフローは `_site` だけをアップロード
-- 作ったサイトだけを配信して、実Chromeの `tests/demo/browser_test.mjs` を実行: 21件 OK（日英切り替え、質問、相談、採用案を見本のAIへ、緊急停止、外への通信なし）
+## Confirmed
+- `tests/test_demo_site.py` (5 tests): the published files exactly match the list / `.py`, `.db`, `.md`, `.json`, `backend/`, `data/`, `tests/`, `docs/`, `.kiro/`, and so on are not included / every file the demo loads is inside the site (no absolute paths) / CSP `connect-src 'none'` / the workflow uploads only `_site`
+- Serving only the built site, I ran a real Chrome `tests/demo/browser_test.mjs`: 21 items OK (Japanese/English switch, a question, consulting, the adopted proposal to a sample AI, emergency stop, no outside communication)
 
-## 未確認
-- GitHub 上での公開そのもの。マージ後に Pages を有効化（Actions 方式）し、公開URLを取得して、同じ項目を確認します
-- 公開URLをREADMEに書く作業は、公開を確認してから別のPRで行います
+## Not confirmed
+- The publication itself on GitHub. After the merge I will enable Pages (the Actions method), get the public URL, and check the same items
+- Writing the public URL into the README will be done in a separate PR after I confirm the publication
 
-## #18 docs: 公開デモのURLをREADMEなどに追加
+## #18 docs: add the public demo URL to the README and others
 
-﻿## 概要
-GitHub Pages で公開した模擬デモのURLを、README・動画台本・ブログ下書き・タスク表に追加しました。コードの変更はありません（テスト用スクリプトのみ）。
+## Overview
+Added the URL of the simulated demo published on GitHub Pages to the README, the video script, the blog draft, and the task table. There are no code changes (only a test script).
 
-公開URL: https://stmega99-jpg.github.io/ghost-foreman/
+Public URL: https://stmega99-jpg.github.io/ghost-foreman/
 
-## 変更
-- README の「Demo with sample data」に公開URLと、公開されるファイルの範囲（5ファイル）を追記
-- `tests/demo/browser_test.mjs`: `GF_URL` を指定すると、公開されたサイトをそのままテストできる
-- 動画台本・ブログ下書き・`tasks.md` の該当箇所を更新
+## Changes
+- Added the public URL and the scope of the published files (5 files) to the README's "Demo with sample data"
+- `tests/demo/browser_test.mjs`: specifying `GF_URL` lets it test the published site as it is
+- Updated the relevant parts of the video script, the blog draft, and `tasks.md`
 
-## 公開環境での確認（PR #17 のマージ後）
-- Actions のデプロイは成功（最初のpush起動分は Pages が未有効だったため失敗し、有効化後に手動で再実行して成功）
-- 公開URLで実Chromeの `browser_test.mjs` を実行: 21件 OK（日英切り替え、質問、相談、採用案を見本のAIへ、緊急停止と解除、外への通信なし、ページ自身のfetch/WebSocketがCSPで拒否）
-- 公開されているのは `demo/index.html`・`engine.mjs`・`sdk.mjs`・`ui/dist/index.mjs`・`ui/m/vendor/react.mjs` と案内ページだけ。`app.json`・`LICENSE`・`backend/routes.py`・`ui/m/index.html`・`README.md`・`demo/nope` などは 404
-- 注: 連続アクセス時に GitHub 側が 503 を返すことがあり（間隔を空けると 404）、公開内容とは無関係です
-
+## Confirmed in the public environment (after merging PR #17)
+- The Actions deployment succeeded (the run triggered by the first push failed because Pages was not yet enabled, and succeeded after I enabled it and re-ran it manually)
+- Ran a real Chrome `browser_test.mjs` at the public URL: 21 items OK (Japanese/English switch, a question, consulting, the adopted proposal to a sample AI, emergency stop and release, no outside communication, and the page's own fetch/WebSocket refused by the CSP)
+- What is published is only `demo/index.html`, `engine.mjs`, `sdk.mjs`, `ui/dist/index.mjs`, `ui/m/vendor/react.mjs`, and the guide page. `app.json`, `LICENSE`, `backend/routes.py`, `ui/m/index.html`, `README.md`, `demo/nope`, and so on are 404
+- Note: GitHub sometimes returns 503 on consecutive requests (404 when spaced out), which has nothing to do with what is published

@@ -2,7 +2,7 @@
   "name": "ghost-foreman",
   "version": "0.2.0",
   "title": "Ghost Foreman",
-  "displayName": "Ghost Foreman — 幽霊現場監督",
+  "displayName": "Ghost Foreman",
   "description": "Your agents work. You have a life. Autonomous foreman for multi-agent Kiro Crew workspaces: spec-grounded proxy decisions, reverse-probing, selective memory, AI brainstorming rooms, free-tier routing, and project news.",
   "author": "Ghost Foreman Team",
   "license": "MIT",
@@ -51,13 +51,13 @@
     "channels": [
       {
         "id": "decision-needed",
-        "name": "判断待ち（人間の確認が必要）",
+        "name": "Decision needed (human confirmation required)",
         "icon": "ghost",
         "defaultPriority": "default"
       },
       {
         "id": "digest",
-        "name": "朝のまとめ報告",
+        "name": "Morning digest",
         "icon": "sun",
         "defaultPriority": "passive"
       }
